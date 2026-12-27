@@ -177,6 +177,7 @@
   .wide { grid-column: 1 / -1; }
   fieldset { border: 0; margin: 0; padding: 0; }
   .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 4px; }
+  .levels.categories { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
   .levels label {
     position: relative;
     text-align: center;
@@ -281,14 +282,15 @@
       <label>학습 날짜 <span class="req">*</span>
         <input type="date" name="date" required>
       </label>
-      <label>학습 분야 <span class="req">*</span>
-        <select name="category" required><option value="">학습 분야 선택</option></select>
-      </label>
-      <label>오늘의 학습 주제 <span class="req">*</span>
-        <input name="topic" required placeholder="예: Python 변수와 자료형">
-      </label>
       <label>학습시간(분) <span class="req">*</span>
         <input type="number" name="minutes" required min="1" step="1" placeholder="예: 60">
+      </label>
+      <fieldset class="wide">
+        <legend>학습 분야 <span class="req">*</span> (여러 개 선택 가능)</legend>
+        <div class="levels categories" id="categories"></div>
+      </fieldset>
+      <label class="wide">오늘의 학습 주제 <span class="req">*</span>
+        <input name="topic" required placeholder="예: Python 변수와 자료형">
       </label>
       <label class="wide">오늘 새롭게 배운 내용
         <textarea name="learned" placeholder="오늘 새롭게 알게 된 개념이나 내용을 나만의 언어로 정리해 보세요."></textarea>
@@ -389,13 +391,22 @@ function getStreaks(days, now) {
   return { current, longest };
 }
 
+// 여러 분야는 'SW 기초, 프로그래밍'처럼 한 줄로 저장해서, 분야가 하나인 예전 기록도 그대로 읽어요.
+const categoriesOf = r => r.category.split(', ');
+// 분야가 여러 개면 학습시간을 똑같이 나눠요. 나머지 1분씩은 뒤쪽 분야에 더해 합계를 맞춰요.
+function categoryMinutes(r, category) {
+  const list = categoriesOf(r), i = list.indexOf(category);
+  return i < 0 ? 0 : Math.floor((r.minutes + i) / list.length);
+}
+
 // ===== 저장과 불러오기 =====
 // 저장된 값이나 백업 파일이 올바른 기록인지 확인해요.
 function isRecord(r) {
   return r !== null && typeof r === 'object'
-    && ['id', 'date', 'topic', 'learned', 'question', 'goal'].every(k => typeof r[k] === 'string')
+    && ['id', 'date', 'category', 'topic', 'learned', 'question', 'goal'].every(k => typeof r[k] === 'string')
     && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && addDays(r.date, 0) === r.date
-    && CATEGORIES.includes(r.category) && r.topic.trim() !== ''
+    && categoriesOf(r).every((c, i, list) => CATEGORIES.includes(c) && list.indexOf(c) === i)
+    && r.topic.trim() !== ''
     && Number.isSafeInteger(r.minutes) && r.minutes >= 1
     && [1, 2, 3, 4, 5].includes(r.level);
 }
@@ -461,7 +472,7 @@ function renderDashboard() {
   ].map(([icon, value, label]) =>
     `<div class="stat">${icon}<b>${value}</b><small>${label}</small></div>`).join('');
 
-  const totals = CATEGORIES.map(c => sumMinutes(records.filter(r => r.category === c)));
+  const totals = CATEGORIES.map(c => records.reduce((sum, r) => sum + categoryMinutes(r, c), 0));
   const max = Math.max(...totals, 1);
   $('bars').innerHTML = CATEGORIES.map((c, i) =>
     `<div class="bar"><span>${c}</span>
@@ -488,7 +499,7 @@ function renderCalendar() {
 function renderList() {
   const date = $('filterDate').value, category = $('filterCategory').value;
   const shown = records
-    .filter(r => (!date || r.date === date) && (!category || r.category === category))
+    .filter(r => (!date || r.date === date) && (!category || categoriesOf(r).includes(category)))
     .reverse() // 같은 날짜에서는 나중에 쓴 기록이 위로
     .sort((a, b) => b.date.localeCompare(a.date));
   $('count').textContent = `전체 ${records.length}개 기록 중 ${shown.length}개 표시`;
@@ -496,7 +507,7 @@ function renderList() {
   $('list').innerHTML = shown.map(r => `
     <details>
       <summary><strong>${esc(r.topic)}</strong>
-        <span class="meta">🗓️ ${r.date} <span class="tag">${r.category}</span> ⏰ ${formatTime(r.minutes)}</span>
+        <span class="meta">🗓️ ${r.date} ${categoriesOf(r).map(c => `<span class="tag">${c}</span>`).join(' ')} ⏰ ${formatTime(r.minutes)}</span>
       </summary>
       <div class="detail">
         ${block('오늘 새롭게 배운 내용', r.learned)}
@@ -535,9 +546,17 @@ function resetForm() {
 // 필수 항목 누락과 학습시간(1 이상의 정수)은 브라우저가 먼저 검사하고 안내해요.
 form.addEventListener('submit', e => {
   e.preventDefault();
-  const data = Object.fromEntries(new FormData(form));
+  const formData = new FormData(form);
+  const data = Object.fromEntries(formData);
+  const categories = formData.getAll('category');
+  if (!categories.length) {
+    toast('학습 분야를 하나 이상 선택해 주세요.');
+    form.elements.category[0].focus();
+    return;
+  }
   const record = {
     ...data,
+    category: categories.join(', '),
     id: editingId ?? `${Date.now()}-${Math.random()}`,
     topic: data.topic.trim(),
     minutes: Number(data.minutes),
@@ -569,9 +588,10 @@ $('list').addEventListener('click', e => {
     return;
   }
   editingId = record.id;
-  for (const name of ['date', 'category', 'topic', 'minutes', 'learned', 'question', 'level', 'goal']) {
+  for (const name of ['date', 'topic', 'minutes', 'learned', 'question', 'level', 'goal']) {
     form.elements[name].value = record[name];
   }
+  for (const box of form.elements.category) box.checked = categoriesOf(record).includes(box.value);
   $('formTitle').textContent = '✏️ 학습 기록 수정';
   $('saveButton').textContent = '수정 내용 저장';
   $('resetButton').textContent = '수정 취소';
@@ -637,9 +657,9 @@ window.addEventListener('storage', e => {
 });
 
 // ===== 시작 =====
-for (const select of [form.elements.category, $('filterCategory')]) {
-  for (const c of CATEGORIES) select.add(new Option(c, c));
-}
+$('categories').innerHTML = CATEGORIES.map(c =>
+  `<label><input type="checkbox" name="category" value="${c}">${c}</label>`).join('');
+for (const c of CATEGORIES) $('filterCategory').add(new Option(c, c));
 resetForm();
 render();
 
@@ -647,6 +667,8 @@ render();
 const check = getStreaks(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-05'], '2027-01-06');
 console.assert(check.current === 1 && check.longest === 3, '연속 학습일 계산 오류');
 console.assert([0, 30, 31, 60, 61, 120, 121].map(grassLevel).join('') === '0122334', '잔디 색상 계산 오류');
+const mixed = { category: 'SW 기초, 프로그래밍, 인공지능(AI)', minutes: 100 };
+console.assert(CATEGORIES.map(c => categoryMinutes(mixed, c)).join() === '33,33,34,0', '분야별 시간 계산 오류');
 </script>
 </body>
 </html>
