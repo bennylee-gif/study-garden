@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Study Garden</title>
+<style>
+  /* ===== 색상: 테마를 바꾸고 싶으면 여기만 고치면 돼요 ===== */
+  :root {
+    --bg: #eff5ec;
+    --card: #ffffff;
+    --soft: #f4f7f2;
+    --line: #dde5d9;
+    --text: #2f3b31;
+    --muted: #657068;
+    --main: #4a7f55;
+    --title: #2f5d3a;
+    --light: #e4eee0;
+    --today: #d9963a;
+    --danger: #b3403a;
+    /* 잔디 색상 (0: 기록 없음 ~ 4: 121분 이상) */
+    --g0: #e8ebe6;
+    --g1: #cde8bd;
+    --g2: #9bce8a;
+    --g3: #4f9d61;
+    --g4: #2b6b41;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.5;
+  }
+  main { max-width: 1000px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 24px; }
+  h1 { margin: 0; color: var(--title); }
+  h2 { margin: 0 0 16px; font-size: 1.25rem; color: var(--title); }
+  h3 { margin: 24px 0 8px; font-size: 1rem; }
+  header p, .hint { color: var(--muted); }
+  .hint { font-size: .85rem; margin: 8px 0; }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgba(47, 93, 58, .08);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+
+  /* ===== 버튼과 입력칸 ===== */
+  button {
+    font: inherit;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 16px;
+    background: var(--light);
+    color: var(--title);
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(.96); }
+  button.primary { background: var(--main); color: #fff; }
+  button.danger { background: #fbe6e4; color: var(--danger); }
+  :focus-visible { outline: 3px solid var(--today); outline-offset: 2px; }
+  input, select, textarea {
+    font: inherit;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fcfdfb;
+    color: var(--text);
+  }
+  textarea { min-height: 80px; resize: vertical; }
+  label, legend { font-weight: 600; font-size: .9rem; }
+  .req { color: var(--danger); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  .row > label { flex: 1 1 200px; }
+
+  /* ===== 성장 대시보드 ===== */
+  .growth {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: linear-gradient(120deg, #e4f0dd, #f6f8ec);
+  }
+  #levelEmoji { flex: none; width: 104px; height: 104px; border-radius: 50%; background: #fff; font-size: 56px; display: grid; place-items: center; }
+  .growth > div:last-child { flex: 1; min-width: 0; }
+  #levelName { font-size: 1.4rem; font-weight: 700; color: var(--title); }
+  progress {
+    appearance: none;
+    width: 100%;
+    height: 10px;
+    border: 0;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #d3e3cd;
+  }
+  progress::-webkit-progress-bar { background: #d3e3cd; }
+  progress::-webkit-progress-value { background: var(--main); }
+  progress::-moz-progress-bar { background: var(--main); }
+  .between { display: flex; justify-content: space-between; font-size: .85rem; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .stat {
+    text-align: center;
+    padding: 14px 8px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--soft);
+  }
+  .stat b { display: block; font-size: 1.2rem; color: var(--main); }
+  .stat small { color: var(--muted); }
+
+  .bar {
+    display: grid;
+    grid-template-columns: 100px 1fr 100px;
+    gap: 12px;
+    align-items: center;
+    margin: 8px 0;
+    font-size: .9rem;
+  }
+  .bar span:last-child { text-align: right; color: var(--muted); }
+  .track { height: 12px; border-radius: 6px; background: #edf0ea; overflow: hidden; }
+  .track i { display: block; height: 100%; border-radius: 6px; background: #a5cf97; }
+
+  /* ===== 학습 캘린더 ===== */
+  .calHead { display: flex; justify-content: space-between; align-items: center; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+  .week { text-align: center; font-size: .85rem; color: var(--muted); }
+  .day {
+    min-height: 54px;
+    padding: 4px;
+    border: 2px solid transparent;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .day small { display: block; font-weight: 400; font-size: .72rem; }
+  .day.today { border-color: var(--today); }
+  .g0 { background: var(--g0); }
+  .g1 { background: var(--g1); }
+  .g2 { background: var(--g2); }
+  .g3 { background: var(--g3); }
+  .g4 { background: var(--g4); }
+  .day.g4 { color: #fff; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 12px;
+    font-size: .8rem;
+    color: var(--muted);
+  }
+  .legend i {
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: -2px;
+  }
+
+  /* ===== 학습 기록 입력 ===== */
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .wide { grid-column: 1 / -1; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 4px; }
+  .levels label {
+    position: relative;
+    text-align: center;
+    padding: 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--soft);
+    cursor: pointer;
+  }
+  .levels input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .levels label:has(:checked) { background: var(--main); color: #fff; }
+  .levels label:has(:focus-visible) { outline: 3px solid var(--today); }
+
+  /* ===== 학습 기록 목록 ===== */
+  details {
+    border: 1px solid var(--line);
+    border-left: 4px solid #7fb273;
+    border-radius: 10px;
+    margin-top: 10px;
+    background: #fcfdfb;
+  }
+  summary { padding: 14px; cursor: pointer; overflow-wrap: anywhere; }
+  .meta { display: block; font-size: .85rem; color: var(--muted); }
+  .tag { background: var(--light); color: var(--title); border-radius: 10px; padding: 2px 8px; }
+  .detail { padding: 4px 16px 16px; border-top: 1px solid var(--line); }
+  .detail h4 { margin: 12px 0 2px; font-size: .9rem; color: var(--title); }
+  .detail p { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .backup { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+  /* ===== 안내 메시지 ===== */
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 90vw;
+    padding: 12px 20px;
+    border-radius: 10px;
+    background: var(--title);
+    color: #fff;
+  }
+  #toast:empty { display: none; }
+
+  @media (max-width: 600px) {
+    form { grid-template-columns: 1fr; }
+    .card { padding: 16px; }
+    .growth { flex-direction: column; align-items: stretch; }
+    #levelEmoji { align-self: center; }
+    .bar { grid-template-columns: 80px 1fr 80px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🌱 My Study Garden</h1>
+    <p>매일의 작은 배움으로 나만의 정원을 키워보세요.</p>
+  </header>
+
+  <!-- 1. 성장 대시보드 -->
+  <section class="card">
+    <h2>🌿 나의 성장 정원</h2>
+    <div class="growth">
+      <div id="levelEmoji" aria-hidden="true"></div>
+      <div>
+        <small>나의 현재 성장 단계</small>
+        <div id="levelName"></div>
+        <div id="levelMessage"></div>
+        <progress id="xpBar" max="50" aria-label="다음 레벨까지의 경험치"></progress>
+        <div class="between"><span id="xpNow"></span><span id="xpLeft"></span></div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <h3>분야별 학습 현황</h3>
+    <div id="bars"></div>
+  </section>
+
+  <!-- 2. 학습 캘린더 -->
+  <section class="card">
+    <h2>📅 나의 학습 잔디</h2>
+    <div class="calHead">
+      <button id="prevMonth" aria-label="이전 달">◀</button>
+      <strong id="monthTitle" aria-live="polite"></strong>
+      <button id="nextMonth" aria-label="다음 달">▶</button>
+    </div>
+    <div class="grid" id="calendar"></div>
+    <div class="legend">
+      <span><i class="g0"></i>기록 없음</span>
+      <span><i class="g1"></i>1~30분</span>
+      <span><i class="g2"></i>31~60분</span>
+      <span><i class="g3"></i>61~120분</span>
+      <span><i class="g4"></i>121분 이상</span>
+    </div>
+    <p class="hint">날짜를 클릭하면 해당 날짜의 학습 기록을 확인할 수 있어요. 주황색 테두리는 오늘 날짜입니다.</p>
+  </section>
+
+  <!-- 3. 학습 기록 입력 -->
+  <section class="card" id="formCard">
+    <h2 id="formTitle">✏️ 오늘의 학습 기록</h2>
+    <form id="form">
+      <label>학습 날짜 <span class="req">*</span>
+        <input type="date" name="date" required>
+      </label>
+      <label>학습 분야 <span class="req">*</span>
+        <select name="category" required><option value="">학습 분야 선택</option></select>
+      </label>
+      <label>오늘의 학습 주제 <span class="req">*</span>
+        <input name="topic" required placeholder="예: Python 변수와 자료형">
+      </label>
+      <label>학습시간(분) <span class="req">*</span>
+        <input type="number" name="minutes" required min="1" step="1" placeholder="예: 60">
+      </label>
+      <label class="wide">오늘 새롭게 배운 내용
+        <textarea name="learned" placeholder="오늘 새롭게 알게 된 개념이나 내용을 나만의 언어로 정리해 보세요."></textarea>
+      </label>
+      <label class="wide">어려웠던 점 또는 궁금한 점
+        <textarea name="question" placeholder="이해하기 어려웠던 내용이나 더 알아보고 싶은 것은 무엇인가요?"></textarea>
+      </label>
+      <fieldset class="wide">
+        <legend>오늘의 학습 이해도 <span class="req">*</span></legend>
+        <div class="levels">
+          <label><input type="radio" name="level" value="1" required>1</label>
+          <label><input type="radio" name="level" value="2">2</label>
+          <label><input type="radio" name="level" value="3">3</label>
+          <label><input type="radio" name="level" value="4">4</label>
+          <label><input type="radio" name="level" value="5">5</label>
+        </div>
+        <p class="hint">오늘의 학습 이해도를 선택해 주세요.</p>
+      </fieldset>
+      <label class="wide">내일의 학습 목표
+        <textarea name="goal" placeholder="내일은 어떤 내용을 학습하고 싶나요?"></textarea>
+      </label>
+      <div class="row wide">
+        <button class="primary" id="saveButton">🌱 학습 기록 저장</button>
+        <button type="button" id="resetButton">입력 내용 초기화</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- 4. 학습 기록 목록 -->
+  <section class="card" id="listCard">
+    <h2>📖 나의 학습 기록</h2>
+    <div class="row">
+      <label>날짜별 검색 <input type="date" id="filterDate"></label>
+      <label>학습 분야
+        <select id="filterCategory"><option value="">전체 분야</option></select>
+      </label>
+      <button id="showAll">전체 보기</button>
+    </div>
+    <p class="hint" id="count"></p>
+    <div id="list"></div>
+    <div class="row backup">
+      <button id="backup">💾 JSON 백업</button>
+      <button id="restore">📂 백업 불러오기</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+// ===== 기본 설정 =====
+const KEY = 'my_study_garden';
+const CATEGORIES = ['SW 기초', '프로그래밍', '인공지능(AI)', '기타'];
+const LEVELS = [
+  ['🌰', '씨앗', '오늘의 작은 배움으로 씨앗을 심어보세요!'],
+  ['🌱', '새싹', '새싹이 돋았어요. 꾸준히 물을 주세요!'],
+  ['🌿', '어린잎', '잎이 하나둘 늘어나고 있어요!'],
+  ['🪴', '작은 나무', '제법 나무다워졌어요. 조금만 더!'],
+  ['🌳', '성장하는 나무', '🎉 성장 완료! 나만의 나무를 멋지게 키워냈어요.'],
+];
+const CHEERS = [
+  '오늘도 정원에 물을 줬어요! 💧',
+  '작은 배움이 쌓여 큰 나무가 돼요! 🌳',
+  '멋져요! 꾸준함이 가장 큰 힘이에요. 💪',
+];
+const $ = id => document.getElementById(id);
+const form = $('form');
+
+// ===== 날짜와 시간 계산 =====
+// toISOString은 세계 표준시 기준이라 한국 오전에 하루가 밀려서 직접 만들어요.
+const toKey = d => [
+  String(d.getFullYear()).padStart(4, '0'),
+  String(d.getMonth() + 1).padStart(2, '0'),
+  String(d.getDate()).padStart(2, '0'),
+].join('-');
+const today = () => toKey(new Date());
+function addDays(key, n) {
+  const d = new Date(key + 'T00:00');
+  d.setDate(d.getDate() + n);
+  return toKey(d);
+}
+function formatTime(minutes) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return [h && `${h}시간`, (m || !h) && `${m}분`].filter(Boolean).join(' ');
+}
+const sumMinutes = list => list.reduce((sum, r) => sum + r.minutes, 0);
+const grassLevel = m => m === 0 ? 0 : m <= 30 ? 1 : m <= 60 ? 2 : m <= 120 ? 3 : 4;
+
+// 연속 학습일: 오늘 기록이 아직 없으면 어제까지 이어진 날을 세요.
+function getStreaks(days, now) {
+  const set = new Set(days);
+  let longest = 0, run = 0, current = 0;
+  for (const day of [...set].sort()) {
+    run = set.has(addDays(day, -1)) ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  }
+  for (let d = set.has(now) ? now : addDays(now, -1); set.has(d); d = addDays(d, -1)) current++;
+  return { current, longest };
+}
+
+// ===== 저장과 불러오기 =====
+// 저장된 값이나 백업 파일이 올바른 기록인지 확인해요.
+function isRecord(r) {
+  return r !== null && typeof r === 'object'
+    && ['id', 'date', 'topic', 'learned', 'question', 'goal'].every(k => typeof r[k] === 'string')
+    && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && addDays(r.date, 0) === r.date
+    && CATEGORIES.includes(r.category) && r.topic.trim() !== ''
+    && Number.isSafeInteger(r.minutes) && r.minutes >= 1
+    && [1, 2, 3, 4, 5].includes(r.level);
+}
+function parseRecords(text) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data) || !data.every(isRecord)
+      || new Set(data.map(r => r.id)).size !== data.length) throw new Error('형식 오류');
+  return data;
+}
+function load() {
+  const text = localStorage.getItem(KEY);
+  if (text === null) return [];
+  try {
+    return parseRecords(text);
+  } catch {
+    // 읽을 수 없는 기록도 새 기록에 덮여 사라지지 않게 따로 남겨요.
+    localStorage.setItem(KEY + '_broken', text);
+    alert(`저장된 기록을 읽을 수 없어요. 원본은 ${KEY}_broken에 보관했어요.`);
+    return [];
+  }
+}
+// 기록을 바꾸는 모든 기능은 이 함수를 거쳐 저장하고 화면을 새로 그려요.
+function commit(next) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    alert('기록을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');
+    return false;
+  }
+  records = next;
+  render();
+  return true;
+}
+
+let records = load();
+let editingId = null;
+let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+// ===== 화면 그리기 =====
+// 입력한 글자가 HTML 코드로 실행되지 않게 바꿔요.
+const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+function renderDashboard() {
+  const days = [...new Set(records.map(r => r.date))];
+  const xp = days.length * 10; // 하루에 한 번만 10 XP
+  const level = Math.min(4, Math.floor(xp / 50));
+  const [emoji, name, message] = LEVELS[level];
+  const isMax = level === 4;
+  $('levelEmoji').textContent = emoji;
+  $('levelName').textContent = `Lv.${level + 1} ${name}`;
+  $('levelMessage').textContent = message;
+  $('xpBar').value = isMax ? 50 : xp % 50;
+  $('xpNow').textContent = `${xp} XP`;
+  $('xpLeft').textContent = isMax ? '최고 레벨 달성!' : `다음 레벨까지 ${50 - xp % 50} XP`;
+
+  const { current, longest } = getStreaks(days, today());
+  $('stats').innerHTML = [
+    ['🗓️', `${days.length}일`, '누적 학습일'],
+    ['⏰', formatTime(sumMinutes(records)), '누적 학습시간'],
+    ['🔥', `${current}일`, '현재 연속 학습'],
+    ['🏆', `${longest}일`, '최장 연속 학습'],
+    ['📚', `${records.length}개`, '전체 학습 기록'],
+  ].map(([icon, value, label]) =>
+    `<div class="stat">${icon}<b>${value}</b><small>${label}</small></div>`).join('');
+
+  const totals = CATEGORIES.map(c => sumMinutes(records.filter(r => r.category === c)));
+  const max = Math.max(...totals, 1);
+  $('bars').innerHTML = CATEGORIES.map((c, i) =>
+    `<div class="bar"><span>${c}</span>
+      <div class="track"><i style="width:${totals[i] / max * 100}%"></i></div>
+      <span>${formatTime(totals[i])}</span></div>`).join('');
+}
+
+function renderCalendar() {
+  const y = month.getFullYear(), m = month.getMonth();
+  $('monthTitle').textContent = `${y}년 ${m + 1}월`;
+  let html = [...'일월화수목금토'].map(w => `<div class="week">${w}</div>`).join('');
+  html += '<div></div>'.repeat(month.getDay()); // 1일 앞의 빈칸
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  for (let d = 1; d <= lastDay; d++) {
+    const key = toKey(new Date(y, m, d));
+    const minutes = sumMinutes(records.filter(r => r.date === key));
+    html += `<button class="day g${grassLevel(minutes)}${key === today() ? ' today' : ''}"
+      data-date="${key}" aria-label="${m + 1}월 ${d}일, ${minutes ? minutes + '분 학습' : '기록 없음'}">
+      ${d}${minutes ? `<small>${minutes}분</small>` : ''}</button>`;
+  }
+  $('calendar').innerHTML = html;
+}
+
+function renderList() {
+  const date = $('filterDate').value, category = $('filterCategory').value;
+  const shown = records
+    .filter(r => (!date || r.date === date) && (!category || r.category === category))
+    .reverse() // 같은 날짜에서는 나중에 쓴 기록이 위로
+    .sort((a, b) => b.date.localeCompare(a.date));
+  $('count').textContent = `전체 ${records.length}개 기록 중 ${shown.length}개 표시`;
+  const block = (title, text) => `<h4>${title}</h4><p>${esc(text) || '-'}</p>`;
+  $('list').innerHTML = shown.map(r => `
+    <details>
+      <summary><strong>${esc(r.topic)}</strong>
+        <span class="meta">🗓️ ${r.date} <span class="tag">${r.category}</span> ⏰ ${formatTime(r.minutes)}</span>
+      </summary>
+      <div class="detail">
+        ${block('오늘 새롭게 배운 내용', r.learned)}
+        ${block('어려웠던 점 또는 궁금한 점', r.question)}
+        ${block('오늘의 학습 이해도', '⭐'.repeat(r.level) + ` (${r.level}/5점)`)}
+        ${block('내일의 학습 목표', r.goal)}
+        <button data-action="edit" data-id="${esc(r.id)}">✏️ 수정</button>
+        <button class="danger" data-action="delete" data-id="${esc(r.id)}">삭제</button>
+      </div>
+    </details>`).join('') || '<p class="hint">표시할 학습 기록이 없어요.</p>';
+}
+
+function render() {
+  renderDashboard();
+  renderCalendar();
+  renderList();
+}
+
+let toastTimer;
+function toast(message) {
+  $('toast').textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').textContent = '', 4000);
+}
+
+// ===== 입력, 수정, 삭제 =====
+function resetForm() {
+  form.reset();
+  form.elements.date.value = today();
+  editingId = null;
+  $('formTitle').textContent = '✏️ 오늘의 학습 기록';
+  $('saveButton').textContent = '🌱 학습 기록 저장';
+  $('resetButton').textContent = '입력 내용 초기화';
+}
+
+// 필수 항목 누락과 학습시간(1 이상의 정수)은 브라우저가 먼저 검사하고 안내해요.
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(form));
+  const record = {
+    ...data,
+    id: editingId ?? `${Date.now()}-${Math.random()}`,
+    topic: data.topic.trim(),
+    minutes: Number(data.minutes),
+    level: Number(data.level),
+  };
+  if (!isRecord(record)) {
+    toast('학습 주제와 학습시간을 다시 확인해 주세요.');
+    return;
+  }
+  const wasEditing = editingId !== null;
+  const next = wasEditing
+    ? records.map(r => r.id === editingId ? record : r)
+    : [...records, record];
+  if (!commit(next)) return;
+  resetForm();
+  toast(wasEditing ? '기록을 수정했어요.' : CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+});
+$('resetButton').addEventListener('click', resetForm);
+
+$('list').addEventListener('click', e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const record = records.find(r => r.id === button.dataset.id);
+  if (button.dataset.action === 'delete') {
+    if (!confirm(`'${record.topic}' 기록을 삭제할까요?`)) return;
+    if (!commit(records.filter(r => r !== record))) return;
+    if (editingId === record.id) resetForm();
+    toast('기록을 삭제했어요.');
+    return;
+  }
+  editingId = record.id;
+  for (const name of ['date', 'category', 'topic', 'minutes', 'learned', 'question', 'level', 'goal']) {
+    form.elements[name].value = record[name];
+  }
+  $('formTitle').textContent = '✏️ 학습 기록 수정';
+  $('saveButton').textContent = '수정 내용 저장';
+  $('resetButton').textContent = '수정 취소';
+  $('formCard').scrollIntoView();
+  form.elements.topic.focus({ preventScroll: true });
+});
+
+// ===== 캘린더와 검색 =====
+function moveMonth(n) {
+  month = new Date(month.getFullYear(), month.getMonth() + n, 1);
+  renderCalendar();
+}
+$('prevMonth').addEventListener('click', () => moveMonth(-1));
+$('nextMonth').addEventListener('click', () => moveMonth(1));
+$('calendar').addEventListener('click', e => {
+  const day = e.target.closest('.day');
+  if (!day) return;
+  $('filterDate').value = day.dataset.date;
+  $('filterCategory').value = '';
+  renderList();
+  $('listCard').scrollIntoView();
+});
+$('filterDate').addEventListener('input', renderList);
+$('filterCategory').addEventListener('input', renderList);
+$('showAll').addEventListener('click', () => {
+  $('filterDate').value = $('filterCategory').value = '';
+  renderList();
+});
+
+// ===== JSON 백업과 복원 =====
+$('backup').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `my_study_garden_${today()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('restore').addEventListener('click', () => $('restoreFile').click());
+$('restoreFile').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  let next;
+  try {
+    next = parseRecords(await file.text());
+  } catch {
+    alert('백업 파일의 형식이 올바르지 않아요. 이 프로그램에서 만든 JSON 파일을 선택해 주세요.');
+    return;
+  } finally {
+    e.target.value = ''; // 같은 파일을 다시 선택할 수 있게 비워요.
+  }
+  if (!confirm(`지금 있는 기록 ${records.length}개를 지우고 백업 기록 ${next.length}개로 바꿀까요?`)) return;
+  if (!commit(next)) return;
+  resetForm();
+  toast('백업 기록을 불러왔어요.');
+});
+
+// 다른 탭에서 기록을 바꾸면 이 탭도 맞춰서, 옛 기록으로 덮어쓰지 않게 해요.
+window.addEventListener('storage', e => {
+  if (e.key !== KEY && e.key !== null) return;
+  records = load();
+  render();
+});
+
+// ===== 시작 =====
+for (const select of [form.elements.category, $('filterCategory')]) {
+  for (const c of CATEGORIES) select.add(new Option(c, c));
+}
+resetForm();
+render();
+
+// 간단한 자체 점검: 계산이 틀리면 개발자 도구(F12) 콘솔에 표시돼요.
+const check = getStreaks(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-05'], '2027-01-06');
+console.assert(check.current === 1 && check.longest === 3, '연속 학습일 계산 오류');
+console.assert([0, 30, 31, 60, 61, 120, 121].map(grassLevel).join('') === '0122334', '잔디 색상 계산 오류');
+</script>
+</body>
+</html>
